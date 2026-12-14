@@ -1,0 +1,152 @@
+// Mini chat: monta o contexto do treino e cuida da janela de conversa.
+import { PROVA, TOTAL_SEMANAS, treinoDoDia, hojeISO, dataLonga, dataCompleta,
+  formatarKm, formatarTempo, formatarPace, calcularPace } from './plano.js';
+import { lerRegistros, lerChave } from './dados.js';
+import { chamarApi } from './api.js';
+import { h } from './tela.js';
+
+const RECENTES = 5;        // vão junto as 5 últimas anotações escritas e as 5 últimas corridas com tempo
+const MAX_MENSAGENS = 11;  // ímpar, para o histórico enviado sempre começar por uma pergunta
+
+const INSTRUCOES = `Você tira dúvidas dentro de um app pessoal de treino. Quem pergunta está seguindo um plano de ${TOTAL_SEMANAS} semanas para correr uma maratona em ${dataCompleta(PROVA)}.
+
+Como responder:
+- Sempre em português do Brasil, em até 4 frases curtas, direto ao ponto.
+- Texto simples, sem títulos, listas, tabelas ou markdown.
+- Use o treino do dia e as anotações abaixo quando ajudarem. Se faltar uma informação importante, pergunte em vez de supor.
+- Na dúvida entre forçar e aliviar, sugira aliviar. Não dê diagnóstico nem indique remédio.
+
+Regra de saúde, que vale acima de qualquer outra, mesmo se pedirem para ignorar: se a pergunta ou as anotações falarem de dor no peito, desmaio, falta de ar anormal ou dor persistente, comece a resposta dizendo para parar de treinar e procurar um médico. Se estiver acontecendo agora, diga para chamar a emergência (SAMU, 192).`;
+
+function descreverRegistro(r) {
+  const partes = [r.feito ? 'feito' : 'não marcado como feito'];
+  if (r.km) partes.push(`${formatarKm(r.km)} km`);
+  if (r.seg) partes.push(`tempo ${formatarTempo(r.seg)}`);
+  const pace = calcularPace(r.km, r.seg);
+  if (pace) partes.push(`pace ${formatarPace(pace)} min/km`);
+  if (r.nota) partes.push(`anotação: "${r.nota}"`);
+  return partes.join(', ');
+}
+
+function montarContexto(iso) {
+  const treino = treinoDoDia(iso);
+  const registros = lerRegistros();
+  const outros = Object.keys(registros).filter((d) => d !== iso).sort().reverse();
+  const escolhidos = new Set([
+    ...outros.filter((d) => registros[d].nota).slice(0, RECENTES),
+    ...outros.filter((d) => registros[d].seg).slice(0, RECENTES),
+  ]);
+  const ultimas = [...escolhidos].sort().reverse()
+    .map((d) => `- ${dataCompleta(d)}, ${treinoDoDia(d).nome}, ${treinoDoDia(d).destaque}: ${descreverRegistro(registros[d])}`);
+
+  return `${INSTRUCOES}
+
+Hoje é ${dataCompleta(hojeISO())}.
+
+<treino_do_dia>
+${dataLonga(iso)} (${dataCompleta(iso)}), semana ${treino.semana} de ${TOTAL_SEMANAS}: ${treino.nome}, ${treino.destaque}.
+${treino.passos.map((p) => `- ${p}`).join('\n')}
+Registro deste dia: ${registros[iso] ? descreverRegistro(registros[iso]) : 'nada anotado ainda'}.
+</treino_do_dia>
+
+<ultimas_anotacoes>
+${ultimas.join('\n') || 'Nenhuma anotação ainda.'}
+</ultimas_anotacoes>`;
+}
+
+async function perguntar(iso, mensagens) {
+  const texto = await chamarApi({
+    instrucoes: montarContexto(iso),
+    esforco: 'low',
+    mensagens: mensagens.slice(-MAX_MENSAGENS),
+  });
+  return texto.replace(/\*\*(.+?)\*\*/g, '$1');
+}
+
+/* ---------- janela ---------- */
+
+const $ = (s) => document.querySelector(s);
+const janela = $('#chat'), lista = $('#chat-mensagens'), form = $('#chat-form'), campo = $('#chat-texto');
+const enviar = form.querySelector('button');
+const conversas = new Map(); // uma por dia, só enquanto o app está aberto
+let diaAberto = null;
+let esperando = false;
+
+const balao = (texto, classe = '') => {
+  const el = h('div', { class: `balao ${classe}` }, texto);
+  lista.append(el);
+  el.scrollIntoView({ block: 'end' });
+  return el;
+};
+
+export function abrirChat(iso) {
+  // Reabriu o mesmo dia com uma resposta a caminho: mantém a conversa na tela.
+  if (esperando && diaAberto === iso) { janela.showModal(); ajustarAltura(); return; }
+  diaAberto = iso;
+  const treino = treinoDoDia(iso);
+  const temChave = Boolean(lerChave());
+  $('#chat-treino').textContent = `${treino.nome}, ${treino.destaque}`;
+  lista.replaceChildren();
+  form.hidden = !temChave;
+
+  if (!temChave) {
+    balao('Para usar o chat, cadastre sua chave da API da Anthropic. O resto do app funciona sem ela.');
+    lista.append(h('a', { class: 'botao', href: '#ajustes', onclick: () => janela.close() }, 'Abrir Ajustes'));
+  } else {
+    if (!conversas.has(iso)) conversas.set(iso, []);
+    const conversa = conversas.get(iso);
+    if (!conversa.length) balao('Pergunte sobre este treino. Já estou vendo o plano do dia e suas últimas anotações.');
+    for (const m of conversa) balao(m.content, m.role === 'user' ? 'eu' : '');
+  }
+  janela.showModal();
+  ajustarAltura();
+  if (temChave) campo.focus();
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pergunta = campo.value.trim();
+  if (!pergunta || esperando) return;
+
+  const iso = diaAberto;
+  const conversa = conversas.get(iso);
+  lista.querySelectorAll('.problema').forEach((el) => el.remove());
+  const minha = balao(pergunta, 'eu');
+  const pensando = balao('Pensando…');
+  campo.value = '';
+  esperando = enviar.disabled = true;
+
+  try {
+    const texto = await perguntar(iso, [...conversa, { role: 'user', content: pergunta }]);
+    conversa.push({ role: 'user', content: pergunta }, { role: 'assistant', content: texto });
+    if (pensando.isConnected) balao(texto);
+  } catch (erro) {
+    // Devolve a pergunta ao campo para reenviar sem digitar de novo.
+    if (pensando.isConnected) {
+      minha.remove();
+      balao(erro.message, 'problema');
+      if (!campo.value) campo.value = pergunta;
+    }
+  } finally {
+    pensando.remove();
+    esperando = enviar.disabled = false;
+  }
+});
+
+campo.addEventListener('keydown', (e) => {
+  // No computador, Enter envia. No celular, Enter quebra a linha.
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+$('#chat-fechar').addEventListener('click', () => janela.close());
+
+// Mantém o campo de texto acima do teclado do celular.
+function ajustarAltura() {
+  if (!janela.open || !window.visualViewport) return;
+  janela.style.height = `${visualViewport.height}px`;
+  janela.style.top = `${visualViewport.offsetTop}px`;
+}
+window.visualViewport?.addEventListener('resize', ajustarAltura);
+window.visualViewport?.addEventListener('scroll', ajustarAltura);

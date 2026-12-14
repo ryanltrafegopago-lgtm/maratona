@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Minha Maratona</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Só deixa a página falar com ela mesma e com a API do chat: protege a chave salva no celular. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.anthropic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#192853">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Maratona">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone-192.png">
+  <link rel="apple-touch-icon" href="icones/icone-180.png">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main id="tela" tabindex="-1">
+    <!-- O app troca este conteúdo ao abrir. Ele só aparece se algum arquivo não carregar. -->
+    <div class="sem-carregar">
+      <h1>O app não carregou</h1>
+      <p>Confira a internet e tente de novo. Depois da primeira vez, ele abre mesmo sem internet.</p>
+      <a class="botao" href="./">Tentar de novo</a>
+    </div>
+  </main>
+
+  <nav class="abas" aria-label="Telas">
+    <a href="#hoje">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0M7 21l3-5 1-3M9 9l4-2 3 4h3M13 7l-2 6 4 3v5"/></svg>
+      Hoje
+    </a>
+    <a href="#calendario">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>
+      Calendário
+    </a>
+    <a href="#progresso">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V9M19 20V4"/></svg>
+      Progresso
+    </a>
+    <a href="#conquistas">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v1a4 4 0 0 0 3.5 4M17 6h3v1a4 4 0 0 1-3.500 4M12 15v4M8 20h8"/></svg>
+      Conquistas
+    </a>
+  </nav>
+
+  <dialog id="festa" class="amarelo" aria-labelledby="festa-titulo"></dialog>
+
+  <dialog id="chat" aria-labelledby="chat-titulo">
+    <header>
+      <div>
+        <h2 id="chat-titulo">Tirar dúvida</h2>
+        <p id="chat-treino"></p>
+      </div>
+      <button type="button" class="icone" id="chat-fechar" aria-label="Fechar chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="chat-mensagens" aria-live="polite"></div>
+    <p class="alerta">Dor no peito, desmaio, falta de ar anormal ou dor que não passa: pare e procure um médico.</p>
+    <form id="chat-form">
+      <label class="oculto" for="chat-texto">Sua dúvida</label>
+      <textarea id="chat-texto" rows="2" maxlength="600" placeholder="Escreva sua dúvida"></textarea>
+      <button class="botao">Enviar</button>
+    </form>
+  </dialog>
+
+  <p id="aviso" role="status"></p>
+
+  <noscript>Este app precisa de JavaScript ativado.</noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
