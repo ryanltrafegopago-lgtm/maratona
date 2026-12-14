@@ -1,8 +1,10 @@
 // Mini chat: monta o contexto do treino e cuida da janela de conversa.
+// Sem a chave da API, a pergunta vai para o Claude pela área de cópia, com o mesmo contexto.
 import { PROVA, TOTAL_SEMANAS, treinoDoDia, hojeISO, dataLonga, dataCompleta,
   formatarKm, formatarTempo, formatarPace, calcularPace } from './plano.js';
 import { lerRegistros, lerChave } from './dados.js';
 import { chamarApi } from './api.js';
+import { levarAoClaude } from './claude.js';
 import { h } from './tela.js';
 
 const RECENTES = 5;        // vão junto as 5 últimas anotações escritas e as 5 últimas corridas com tempo
@@ -87,11 +89,10 @@ export function abrirChat(iso) {
   const temChave = Boolean(lerChave());
   $('#chat-treino').textContent = `${treino.nome}, ${treino.destaque}`;
   lista.replaceChildren();
-  form.hidden = !temChave;
+  enviar.textContent = temChave ? 'Enviar' : 'Abrir Claude';
 
   if (!temChave) {
-    balao('Para usar o chat, cadastre sua chave da API da Anthropic. O resto do app funciona sem ela.');
-    lista.append(h('a', { class: 'botao', href: '#ajustes', onclick: () => janela.close() }, 'Abrir Ajustes'));
+    balao('Escreva sua dúvida e toque em Abrir Claude. Eu copio a pergunta junto com o treino do dia e suas últimas anotações. Lá, é só colar e enviar.');
   } else {
     if (!conversas.has(iso)) conversas.set(iso, []);
     const conversa = conversas.get(iso);
@@ -100,13 +101,26 @@ export function abrirChat(iso) {
   }
   janela.showModal();
   ajustarAltura();
-  if (temChave) campo.focus();
+  campo.focus();
+}
+
+async function perguntarNoClaude(pergunta) {
+  lista.querySelectorAll('.problema').forEach((el) => el.remove());
+  try {
+    await levarAoClaude(`${montarContexto(diaAberto)}\n\nMinha pergunta: ${pergunta}`);
+    balao(pergunta, 'eu');
+    balao('Copiei. Cole no Claude e envie: a resposta aparece lá. Se preferir, use o app dele.');
+    campo.value = '';
+  } catch (erro) {
+    balao(erro.message, 'problema');
+  }
 }
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const pergunta = campo.value.trim();
   if (!pergunta || esperando) return;
+  if (!lerChave()) { perguntarNoClaude(pergunta); return; }
 
   const iso = diaAberto;
   const conversa = conversas.get(iso);

@@ -8,7 +8,8 @@ import { calcularJogo, compararJogo, semanaDoJogo, xpDoTreino, XP_TEMPO, XP_SEMA
 import { festejar, placa, barra } from './festa.js';
 import { convite } from './instalar.js';
 import { abrirChat } from './chat.js';
-import { lerPrint } from './print.js';
+import { lerPrint, pedidoDoPrint, lerResposta } from './print.js';
+import { levarAoClaude } from './claude.js';
 
 const tela = document.querySelector('#tela');
 
@@ -198,22 +199,58 @@ function envioDePrint(treino, preencher) {
     if (!recado.isConnected) { avisar(`Print gravado: ${resumo(lido)}`); desenhar(); }
   };
 
+  const receber = (lido) => {
+    if (!lido.inteiro) { usar(lido); return; }
+    dizer(
+      h('p', {}, `O print mostra o treino inteiro, com os trotes: ${resumo(lido)}. Para gravar só a parte principal, envie um print da tela de voltas.`),
+      h('button', { class: 'botao leve', type: 'button', onclick: () => usar(lido) }, 'Gravar o treino inteiro'));
+    if (!recado.isConnected) avisar('O print ainda não foi gravado. Envie de novo na tela do treino.');
+  };
+
   const ler = async (arquivo) => {
     botao.disabled = true;
     dizer(h('p', {}, 'Lendo o print…'));
     try {
-      const lido = await lerPrint(arquivo, treino);
-      if (!lido.inteiro) { usar(lido); return; }
-      dizer(
-        h('p', {}, `O print mostra o treino inteiro, com os trotes: ${resumo(lido)}. Para gravar só a parte principal, envie um print da tela de voltas.`),
-        h('button', { class: 'botao leve', type: 'button', onclick: () => usar(lido) }, 'Gravar o treino inteiro'));
-      if (!recado.isConnected) avisar('O print ainda não foi gravado. Envie de novo na tela do treino.');
+      receber(await lerPrint(arquivo, treino));
     } catch (erro) {
       dizer(h('p', { class: 'erro' }, erro.message));
       if (!recado.isConnected) avisar(erro.message);
     } finally {
       botao.disabled = false;
     }
+  };
+
+  // Sem chave: o pedido vai para o Claude pela área de cópia, e a resposta volta por ela.
+  const mostrarPassos = () => {
+    const erro = h('p', { class: 'erro', role: 'alert' });
+    const tentar = (texto) => {
+      try { receber(lerResposta(texto, treino)); } catch (e) { erro.textContent = e.message; }
+    };
+    const campo = h('textarea', { id: 'resposta', rows: 3, placeholder: 'Toque e segure para colar',
+      oninput: () => { if (campo.value.trim()) tentar(campo.value); } });
+    const campoManual = h('div', { hidden: true }, h('label', { for: 'resposta' }, 'Resposta do Claude'), campo);
+
+    dizer(
+      h('ol', {}, ['Copie o pedido. O site do Claude abre em seguida. Se preferir, use o app dele.', 'Lá, cole o pedido, anexe o print e envie.', 'Copie a resposta, volte aqui e toque em Colar resposta. Se aparecer um balão Colar, toque nele.']
+        .map((p) => h('li', {}, p))),
+      h('button', { class: 'botao', type: 'button', onclick: async () => {
+        erro.textContent = '';
+        try { await levarAoClaude(pedidoDoPrint(treino)); avisar('Pedido copiado. Cole no Claude.'); } catch (e) { erro.textContent = e.message; }
+      } }, 'Copiar pedido'),
+      h('button', { class: 'botao leve', type: 'button', onclick: async () => {
+        erro.textContent = '';
+        let texto;
+        try {
+          texto = await navigator.clipboard.readText();
+        } catch {
+          // O celular não liberou a leitura: dá para colar à mão.
+          campoManual.hidden = false;
+          campo.focus();
+          return;
+        }
+        tentar(texto);
+      } }, 'Colar resposta'),
+      erro, campoManual);
   };
 
   const escolher = h('input', { type: 'file', accept: 'image/*', hidden: true, id: 'arquivo-print',
@@ -224,7 +261,7 @@ function envioDePrint(treino, preencher) {
     } });
   const botao = h('button', { class: 'botao leve', type: 'button', onclick: () => {
     if (lerChave()) escolher.click();
-    else dizer(h('p', {}, 'Para ler o print, cadastre sua chave da API em ', h('a', { href: '#ajustes' }, 'Ajustes'), '. Você também pode preencher os campos à mão.'));
+    else mostrarPassos();
   } }, 'Enviar print do Strava');
 
   return h('div', { class: 'print' }, botao, escolher, recado);
@@ -427,7 +464,8 @@ function cartaoChave() {
     cartao.replaceChildren(h('h2', {}, 'Chave da API para o chat e os prints'), ...(chave
       ? [h('p', {}, `Chave salva, terminada em ${chave.slice(-4)}.`),
         h('button', { class: 'botao leve', type: 'button', onclick: () => { apagarChave(); avisar('Chave removida'); desenhar(); } }, 'Remover chave')]
-      : [h('div', { class: 'campo' }, h('label', { for: 'chave' }, 'Chave da Anthropic'), campo, erro),
+      : [h('p', {}, 'Opcional. Sem chave, o app prepara o pedido e você cola no Claude, com a conta que já tem. Com chave, tudo acontece aqui dentro, mas a API é cobrada à parte.'),
+        h('div', { class: 'campo' }, h('label', { for: 'chave' }, 'Chave da Anthropic'), campo, erro),
         h('button', { class: 'botao', type: 'button', onclick: guardar }, 'Salvar chave')]),
       h('p', { class: 'ajuda' }, 'A chave fica só neste celular e não entra no backup. Cada pergunta do chat envia à Anthropic o treino do dia e suas últimas anotações. O print do Strava também vai para lá ser lido, e o app não guarda a imagem.'));
   };

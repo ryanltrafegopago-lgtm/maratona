@@ -1,4 +1,5 @@
 // Lê o print do Strava. O modelo só copia os números da imagem; as contas são feitas aqui.
+// Com a chave da API, o app manda a imagem. Sem ela, eu levo o pedido ao Claude e colo a resposta.
 import { chamarApi } from './api.js';
 
 const LADO_MAXIMO = 2560; // o modelo enxerga até 2576 px no lado maior
@@ -78,19 +79,19 @@ export function interpretar(lido, treino) {
   return { ...total, inteiro: temTrotes && !soPrincipal };
 }
 
+const descreverTreino = (treino) => (treino.ajuda
+  ? `O treino foi: ${treino.passos.join('; ')}. A parte principal é: ${treino.passos[1]}.`
+  : `O treino foi: ${treino.nome}, ${treino.destaque}. Não há parte principal separada: deixe voltas_principais vazia.`);
+
 export async function lerPrint(arquivo, treino) {
   const imagem = await prepararImagem(arquivo);
-  const pedido = treino.ajuda
-    ? `O treino foi: ${treino.passos.join('; ')}. A parte principal é: ${treino.passos[1]}.`
-    : `O treino foi: ${treino.nome}, ${treino.destaque}. Não há parte principal separada: deixe voltas_principais vazia.`;
-
   const texto = await chamarApi({
     instrucoes: INSTRUCOES,
     esforco: 'medium',
     formato: FORMATO,
     mensagens: [{ role: 'user', content: [
       { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imagem } },
-      { type: 'text', text: pedido },
+      { type: 'text', text: descreverTreino(treino) },
     ] }],
   });
 
@@ -101,4 +102,59 @@ export async function lerPrint(arquivo, treino) {
     throw new Error('Não consegui entender a leitura do print. Tente de novo.');
   }
   return interpretar(lido, treino);
+}
+
+/* ---------- sem chave: pedido para colar no Claude e leitura da resposta colada ---------- */
+
+const FIM_DO_PEDIDO = 'Responda só com um bloco de código JSON neste formato, trocando o que está entre < > e sem escrever mais nada:';
+
+// O modelo do formato não é um JSON válido de propósito: assim ele nunca é lido como resposta.
+export const pedidoDoPrint = (treino) => `Leia o print de corrida que anexei.
+
+${INSTRUCOES}
+
+${descreverTreino(treino)}
+
+${FIM_DO_PEDIDO}
+{"dia": "${treino.iso}", "e_corrida": <true ou false>, "unidade": <"km" ou "mi">, "distancia": <número com ponto, ou null>, "tempo": <{"horas": 0, "minutos": 0, "segundos": 0}, ou null>, "ritmo": <{"minutos": 0, "segundos": 0}, ou null>, "voltas_principais": [<{"distancia": número, "tempo": igual ao tempo acima}>]}`;
+
+// Ao contrário da API, aqui nada garante o formato. Aceita também "5,02" e "31:57"; o resto vira "não apareceu".
+function numero(v) {
+  const n = typeof v === 'string' && /^\d+([.,]\d+)?$/.test(v.trim()) ? Number(v.trim().replace(',', '.')) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
+}
+function duracao(t) {
+  if (typeof t === 'string' && /^\d+(:\d{2}){1,2}$/.test(t.trim())) {
+    const [segundos, minutos, horas = 0] = t.trim().split(':').map(Number).reverse();
+    return { horas, minutos, segundos };
+  }
+  const [minutos, segundos] = [numero(t?.minutos), numero(t?.segundos)];
+  return minutos === null || segundos === null ? null : { horas: numero(t.horas) ?? 0, minutos, segundos };
+}
+
+export function lerResposta(colado, treino) {
+  if (!colado.trim()) throw new Error('Não há nada copiado. No Claude, copie a resposta e volte aqui.');
+  if (colado.includes(FIM_DO_PEDIDO)) throw new Error('Isso é o pedido, não a resposta. No Claude, copie a resposta e volte aqui.');
+
+  let bruto;
+  try {
+    bruto = JSON.parse(colado.slice(colado.indexOf('{'), colado.lastIndexOf('}') + 1));
+  } catch {
+    throw new Error('Não encontrei os números no texto copiado. No Claude, copie a resposta inteira e volte aqui.');
+  }
+  if (bruto.dia && bruto.dia !== treino.iso) {
+    throw new Error('Essa resposta é do treino de outro dia. Abra aquele dia no Calendário ou faça um pedido novo aqui.');
+  }
+
+  const voltas = Array.isArray(bruto.voltas_principais) ? bruto.voltas_principais : [];
+  const lidas = voltas.map((v) => ({ distancia: numero(v?.distancia), tempo: duracao(v?.tempo) }));
+  return interpretar({
+    e_corrida: bruto.e_corrida === true,
+    unidade: bruto.unidade === 'mi' ? 'mi' : 'km',
+    distancia: numero(bruto.distancia),
+    tempo: duracao(bruto.tempo),
+    ritmo: duracao(bruto.ritmo),
+    // Uma volta incompleta estragaria a soma: nesse caso vale o total da atividade.
+    voltas_principais: lidas.every((v) => v.distancia && v.tempo) ? lidas : [],
+  }, treino);
 }

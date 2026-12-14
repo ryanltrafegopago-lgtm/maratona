@@ -155,7 +155,8 @@ textarea { font-size: 17px; resize: vertical; display: block; }
 .erro:empty { display: none; }
 .print .botao { margin: 0; }
 .recado > * { margin-top: 10px; }
-.recado p { font-size: 15px; }
+.recado p, .recado li { font-size: 15px; }
+.recado ol { padding-left: 1.3em; display: grid; gap: 6px; }
 .recado .botao { margin-top: 14px; }
 
 /* botões: afundam ao toque */
@@ -237,7 +238,7 @@ td a { display: block; text-decoration: none; }
 td small { display: block; color: var(--texto-2); font-size: 13px; }
 
 /* ajustes e convite para instalar */
-.cartao p + p, .cartao p + .botao, .cartao .campo + .botao, .cartao ol + .botao { margin-top: 14px; }
+.cartao p + p, .cartao p + .campo, .cartao p + .botao, .cartao .campo + .botao, .cartao ol + .botao { margin-top: 14px; }
 .cartao > .botao:last-child { margin-bottom: 5px; }
 .confirma { border-top: 1px solid var(--linha); margin-top: 16px; padding-top: 14px; }
 .instalar ol { padding-left: 1.3em; display: grid; gap: 6px; margin-top: 8px; }
@@ -277,9 +278,9 @@ td small { display: block; color: var(--texto-2); font-size: 13px; }
 .balao.eu { align-self: flex-end; background: var(--amarelo); color: var(--marinho); }
 .balao.problema { box-shadow: inset 0 0 0 2px var(--perdido); }
 #chat .alerta { font-size: 13px; line-height: 1.35; color: var(--texto-2); padding: 8px 16px 0; }
-#chat-form { display: flex; align-items: flex-end; gap: 10px; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); }
-#chat-form textarea { flex: 1; resize: none; }
-#chat-form .botao { width: auto; margin: 0 0 5px; }
+#chat-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); }
+#chat-form textarea { flex: 999 1 170px; resize: none; }
+#chat-form .botao { flex: 1 0 auto; width: auto; margin: 0 0 5px; }
 
 /* comemoração */
 #festa {
