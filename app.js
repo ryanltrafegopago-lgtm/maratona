@@ -1,15 +1,17 @@
 import { DIAS, SEMANAS, TIPOS, INICIO, PROVA, TOTAL_SEMANAS, treinoDoDia, hojeISO, diasEntre,
   dataLonga, dataCurta, dataCompleta, formatarKm, formatarTempo, formatarPace, calcularPace } from './plano.js';
 import { lerRegistros, gravar, situacao, lerChave, salvarChave, apagarChave,
-  criarBackup, lerBackup, restaurarBackup } from './dados.js';
+  criarBackup, lerBackup, restaurarBackup, conectar, recarregar, gravarPendentes, quandoFalhar } from './dados.js';
 import { h, svg, avisar } from './tela.js';
 import { trilha, graficoLongao, graficoPace, diasAteProva } from './graficos.js';
 import { calcularJogo, compararJogo, semanaDoJogo, xpDoTreino, XP_TEMPO, XP_SEMANA } from './jogo.js';
 import { festejar, placa, barra } from './festa.js';
 import { convite } from './instalar.js';
 import { abrirChat } from './chat.js';
-import { lerPrint, pedidoDoPrint, lerResposta } from './print.js';
+import { lerPrint, lerPrintNoClaude, pedidoDoPrint, lerResposta } from './print.js';
 import { levarAoClaude } from './claude.js';
+import { NO_CLAUDE, recurso } from './casa.js';
+import { aceitaImagem } from './ia.js';
 
 const tela = document.querySelector('#tela');
 
@@ -209,9 +211,9 @@ function envioDePrint(treino, preencher) {
 
   const ler = async (arquivo) => {
     botao.disabled = true;
-    dizer(h('p', {}, 'Lendo o print…'));
+    dizer(h('p', {}, NO_CLAUDE ? 'O Claude está lendo o print. Pode levar até um minuto.' : 'Lendo o print…'));
     try {
-      receber(await lerPrint(arquivo, treino));
+      receber(await (NO_CLAUDE ? lerPrintNoClaude : lerPrint)(arquivo, treino));
     } catch (erro) {
       dizer(h('p', { class: 'erro' }, erro.message));
       if (!recado.isConnected) avisar(erro.message);
@@ -260,9 +262,16 @@ function envioDePrint(treino, preencher) {
       if (arquivo) ler(arquivo);
     } });
   const botao = h('button', { class: 'botao leve', type: 'button', onclick: () => {
-    if (lerChave()) escolher.click();
+    if (NO_CLAUDE || lerChave()) escolher.click();
     else mostrarPassos();
   } }, 'Enviar print do Strava');
+
+  // Dentro do Claude, há contas ou aparelhos em que ele não recebe imagens.
+  if (NO_CLAUDE) aceitaImagem().then((aceita) => {
+    if (aceita) return;
+    botao.hidden = true;
+    dizer(h('p', {}, 'Aqui o Claude não recebe imagens. Digite a distância e o tempo abaixo.'));
+  });
 
   return h('div', { class: 'print' }, botao, escolher, recado);
 }
@@ -285,7 +294,7 @@ function blocoDoDia(treino) {
       h('div', { class: 'linha-titulo' }, h('p', { class: 'nome' }, treino.nome), h('span', { class: 'xp' }, `+${xpDoTreino(treino)} XP`)),
       h('p', { class: 'numero' }, treino.destaque),
       treino.tipo === 'descanso' && h('p', {}, 'Dia de recuperar. Nada para correr.'),
-      passos.length > 0 && h(treino.tipo === 'forca' ? 'ul' : 'ol', {}, passos)),
+      passos.length > 0 && h('ol', {}, passos)),
     corrida && corrida.cartao,
     h('label', { class: 'feito', for: 'feito' }, feito, 'Feito'),
     h('button', { class: 'botao leve', type: 'button', onclick: () => abrirChat(treino.iso) }, 'Tirar dúvida'),
@@ -298,20 +307,21 @@ function telaHoje() {
   const hoje = hojeISO();
   const treino = treinoDoDia(hoje);
   if (treino) {
-    return [topo(dataLonga(hoje), `Semana ${treino.semana} de ${TOTAL_SEMANAS}`), trilha(treino.semana), vivo(placarDoJogador),
-      convite({ dispensavel: true }), ...blocoDoDia(treino), vivo(() => missaoDaSemana(treino.semana))];
+    return [topo(dataLonga(hoje), `Semana ${treino.semana} de ${TOTAL_SEMANAS}`), avisoSemConta(), trilha(treino.semana), vivo(placarDoJogador),
+      !NO_CLAUDE && convite({ dispensavel: true }), ...blocoDoDia(treino), vivo(() => missaoDaSemana(treino.semana))];
   }
   const antes = hoje < INICIO;
   const faltam = diasEntre(hoje, INICIO);
   return [
     topo(dataLonga(hoje), antes ? 'O plano ainda não começou' : 'As 40 semanas terminaram'),
+    avisoSemConta(),
     trilha(antes ? 1 : TOTAL_SEMANAS),
     placarDoJogador(),
-    convite({ dispensavel: true }),
+    !NO_CLAUDE && convite({ dispensavel: true }),
     h('section', { class: 'cartao' },
       h('h2', {}, antes ? `O treino começa em ${faltam} ${faltam === 1 ? 'dia' : 'dias'}, em ${dataCompleta(INICIO)}` : 'Plano concluído'),
       h('p', {}, antes ? 'Você já pode ver todas as semanas no Calendário.' : 'Seus registros continuam guardados em Progresso.')),
-    h('a', { class: 'botao', href: antes ? `#dia/${INICIO}` : '#progresso' }, antes ? 'Ver o primeiro treino' : 'Ver meu progresso'),
+    h('a', { class: 'botao', href: antes ? `#dia-${INICIO}` : '#progresso' }, antes ? 'Ver o primeiro treino' : 'Ver meu progresso'),
   ];
 }
 
@@ -345,7 +355,7 @@ function telaCalendario() {
         h('p', { class: 'resumo' }, `${dataCurta(dias[0].iso)} a ${dataCurta(dias[6].iso)}`, h('br'), `Seg ${semana.segunda} km, qua ${semana.quarta}, ${semana.sexta ? `sex ${semana.sexta} km` : 'dom maratona'}`),
         h('div', { class: 'dias' }, dias.map((dia, i) => {
           const s = situacao(dia, registros, hoje);
-          return h('a', { href: `#dia/${dia.iso}`, class: dia.iso === hoje ? 'hoje' : null,
+          return h('a', { href: `#dia-${dia.iso}`, class: dia.iso === hoje ? 'hoje' : null,
             'aria-label': `${dataLonga(dia.iso)}: ${dia.nome}${dia.ehTreino ? `, ${dia.destaque}` : ''}${s === 'descanso' ? '' : `, ${SITUACOES[s]}`}` },
             h('span', {}, INICIAIS[i]), h('b', {}, String(Number(dia.iso.slice(8)))), marca(s));
         })));
@@ -404,7 +414,7 @@ function cartaoHistorico(corridas) {
     ? [h('table', {},
         h('thead', {}, h('tr', {}, ['Data', 'km', 'Tempo', 'Pace'].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, corridas.slice(0, todas ? undefined : LINHAS_HISTORICO).map((c) => h('tr', {},
-          h('td', {}, h('a', { href: `#dia/${c.iso}` }, dataCompleta(c.iso), h('small', {}, TIPOS[c.tipo]))),
+          h('td', {}, h('a', { href: `#dia-${c.iso}` }, dataCompleta(c.iso), h('small', {}, TIPOS[c.tipo]))),
           h('td', {}, c.km ? formatarKm(c.km) : '–'),
           h('td', {}, c.seg ? formatarTempo(c.seg) : '–'),
           h('td', {}, c.pace ? formatarPace(c.pace) : '–'))))),
@@ -433,7 +443,7 @@ function telaConquistas() {
     h('section', { class: 'cartao' },
       h('h2', {}, 'Como ganhar XP'),
       h('ul', { class: 'regras' }, [
-        ['Corrida leve, longão e ritmo de maratona', '10 por km do plano'], ['Tiros e ritmo forte', '80'], ['Força', '30'], ['Descanso marcado', '10'],
+        ['Corrida leve, longão e ritmo de maratona', '10 por km do plano'], ['Tiros e ritmo forte', '80'], ['Descanso marcado', '10'],
         ['Anotar o tempo da corrida', `${XP_TEMPO}`], ['Completar a semana', `${XP_SEMANA}`], ['Maratona', '1000'],
       ].map(([o, quanto]) => h('li', {}, h('span', {}, o), h('b', {}, quanto)))),
       h('p', { class: 'ajuda' }, 'Correr além do plano não rende mais XP, e faltar não tira o que você já ganhou. Com dor, descanse.')),
@@ -442,7 +452,19 @@ function telaConquistas() {
 
 function telaAjustes() {
   return [h('a', { class: 'voltar', href: '#hoje' }, '‹ Hoje'), h('div', { class: 'topo' }, h('h1', {}, 'Ajustes')),
-    convite({ dispensavel: false }), cartaoChave(), cartaoBackup()];
+    ...(NO_CLAUDE ? [avisoSemConta(), cartaoClaude()] : [convite({ dispensavel: false }), cartaoChave()]), cartaoBackup()];
+}
+
+// Dentro do Claude sem acesso aos registros (sem login, por exemplo): nada do que for marcado fica guardado.
+let semConta = false;
+const avisoSemConta = () => semConta && h('section', { class: 'cartao claro', role: 'alert' },
+  h('h2', {}, 'Seus treinos não estão sendo salvos'),
+  h('p', {}, 'Não consegui abrir seus registros na conta do Claude. Entre na sua conta e abra o app de novo.'));
+
+function cartaoClaude() {
+  return h('section', { class: 'cartao' }, h('h2', {}, 'Claude'),
+    h('p', {}, 'O app usa a sua conta do Claude para ler os prints do Strava e responder às dúvidas, sem chave da API. Cada uso conta no limite do seu plano, como uma mensagem no chat.'),
+    h('p', { class: 'ajuda' }, 'Na primeira vez em cada abertura, o Claude pede sua permissão. Cada pergunta envia a ele o treino do dia e suas últimas anotações. O print também vai para ele ser lido, e o app não guarda a imagem.'));
 }
 
 function cartaoChave() {
@@ -473,6 +495,8 @@ function cartaoChave() {
   return cartao;
 }
 
+const ONDE = NO_CLAUDE ? 'na sua conta do Claude' : 'neste celular';
+
 function cartaoBackup() {
   const area = h('div');
   const contar = (registros) => {
@@ -482,6 +506,18 @@ function cartaoBackup() {
 
   const exportar = async () => {
     const arquivo = criarBackup();
+    if (NO_CLAUDE) {
+      const downloads = await recurso('downloads');
+      if (!downloads) { avisar('Aqui não dá para salvar arquivos. Abra o app pelo Claude no navegador do computador.'); return; }
+      try {
+        await downloads.save({ filename: arquivo.name, data: arquivo });
+        avisar('Backup exportado');
+      } catch (erro) {
+        if (erro?.code !== 'declined') avisar(erro?.code === 'host_unavailable'
+          ? 'Este app do Claude não salva arquivos. Abra pelo navegador para exportar.' : 'Não consegui exportar o backup.');
+      }
+      return;
+    }
     // No celular, abre o menu de compartilhar (salvar em Arquivos, enviar por e-mail). Senão, baixa o arquivo.
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [arquivo] })) {
       try {
@@ -508,9 +544,17 @@ function cartaoBackup() {
       try {
         const backup = await lerBackup(arquivo);
         area.replaceChildren(h('div', { class: 'confirma', role: 'alert' },
-          h('p', {}, `O backup tem ${contar(backup.registros)}. Importar apaga o que está neste celular agora (${contar(lerRegistros())}).`),
-          h('button', { class: 'botao', type: 'button', onclick: () => {
-            try { restaurarBackup(backup); } catch { avisar('Não consegui salvar o backup neste celular.'); return; }
+          h('p', {}, `O backup tem ${contar(backup.registros)}. Importar apaga o que está ${ONDE} agora (${contar(lerRegistros())}).`),
+          h('button', { class: 'botao', type: 'button', onclick: async (e) => {
+            e.target.disabled = true;
+            try {
+              await restaurarBackup(backup);
+            } catch (erro) {
+              avisar(NO_CLAUDE ? erro.message : 'Não consegui salvar o backup neste celular.');
+              return;
+            } finally {
+              e.target.disabled = false;
+            }
             area.replaceChildren();
             avisar('Backup importado');
           } }, 'Substituir pelos do backup'),
@@ -521,7 +565,9 @@ function cartaoBackup() {
     } });
 
   return h('section', { class: 'cartao' }, h('h2', {}, 'Backup'),
-    h('p', {}, 'Seus registros ficam só neste celular, e apagar o ícone do app apaga tudo. Exporte de vez em quando para não perder nada.'),
+    h('p', {}, NO_CLAUDE
+      ? 'Seus registros ficam na sua conta do Claude e aparecem onde você abrir o app com ela. Para trazer o que anotou no app do site, exporte o backup lá e importe aqui.'
+      : 'Seus registros ficam só neste celular, e apagar o ícone do app apaga tudo. Exporte de vez em quando para não perder nada.'),
     h('button', { class: 'botao', type: 'button', onclick: exportar }, 'Exportar backup'),
     h('button', { class: 'botao leve', type: 'button', onclick: () => escolher.click() }, 'Importar backup'),
     escolher, area);
@@ -533,7 +579,9 @@ const TELAS = { hoje: telaHoje, calendario: telaCalendario, progresso: telaProgr
 let diaDesenhado = null;
 
 function desenhar() {
-  const [nome, parametro] = location.hash.slice(1).split('/');
+  const rota = location.hash.slice(1);
+  const dia = rota.match(/^dia[-/](\d{4}-\d\d-\d\d)$/);
+  const [nome, parametro] = dia ? ['dia', dia[1]] : [rota];
   const atual = TELAS[nome] ? nome : 'hoje';
   diaDesenhado = hojeISO();
   vivos = [];
@@ -552,12 +600,18 @@ function desenhar() {
   scrollTo(0, 0);
 }
 
-addEventListener('hashchange', () => { desenhar(); tela.focus({ preventScroll: true }); });
+let pronto = false; // dentro do Claude, só desenha depois de trazer os registros
+addEventListener('hashchange', () => { if (pronto) { desenhar(); tela.focus({ preventScroll: true }); } });
 
 // O app pode ficar aberto de um dia para o outro: ao voltar para ele, mostra o dia certo.
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && diaDesenhado !== hojeISO()) desenhar();
+// Dentro do Claude, também traz o que foi marcado em outro aparelho, se nenhum campo estiver em uso.
+document.addEventListener('visibilitychange', async () => {
+  if (NO_CLAUDE && document.hidden) gravarPendentes();
+  if (document.hidden || !pronto) return;
+  const mudou = NO_CLAUDE && !tela.contains(document.activeElement?.closest('input, textarea')) && await recarregar();
+  if (mudou || diaDesenhado !== hojeISO()) desenhar();
 });
+addEventListener('pagehide', () => { if (NO_CLAUDE) gravarPendentes(); });
 
 let larguraAnterior = innerWidth;
 addEventListener('resize', () => {
@@ -565,6 +619,25 @@ addEventListener('resize', () => {
   larguraAnterior = innerWidth;
 });
 
-desenhar();
-navigator.storage?.persist?.(); // pede ao navegador para não apagar os registros
-navigator.serviceWorker?.register('sw.js');
+async function abrirNoClaude() {
+  tela.replaceChildren(h('div', { class: 'sem-carregar carregando', role: 'status' }, h('h1', {}, 'Carregando seus treinos…')));
+  quandoFalhar(avisar);
+  try {
+    semConta = !(await conectar((temCopia) => avisar(temCopia
+      ? 'O Claude está demorando. Mostro a última cópia: confira se está tudo certo.'
+      : 'Ainda buscando seus treinos. Confira a internet.')));
+  } catch {
+    semConta = true;
+  }
+  pronto = true;
+  desenhar();
+}
+
+if (NO_CLAUDE) {
+  abrirNoClaude();
+} else {
+  pronto = true;
+  desenhar();
+  navigator.storage?.persist?.(); // pede ao navegador para não apagar os registros
+  navigator.serviceWorker?.register('sw.js');
+}

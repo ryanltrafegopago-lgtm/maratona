@@ -1,6 +1,8 @@
 // Lê o print do Strava. O modelo só copia os números da imagem; as contas são feitas aqui.
-// Com a chave da API, o app manda a imagem. Sem ela, eu levo o pedido ao Claude e colo a resposta.
+// Dentro do Claude, ele mesmo lê a imagem. No site, com a chave da API, o app manda a imagem;
+// sem chave, eu levo o pedido ao Claude e colo a resposta.
 import { chamarApi } from './api.js';
+import { pedirAoClaude } from './ia.js';
 
 const LADO_MAXIMO = 2560; // o modelo enxerga até 2576 px no lado maior
 const KM_POR_MILHA = 1.609344;
@@ -43,8 +45,11 @@ async function prepararImagem(arquivo) {
   tela.height = Math.round(imagem.height * escala);
   tela.getContext('2d').drawImage(imagem, 0, 0, tela.width, tela.height);
   imagem.close();
-  return tela.toDataURL('image/jpeg', 0.9).split(',')[1];
+  return tela;
 }
+
+const emBase64 = (tela) => tela.toDataURL('image/jpeg', 0.9).split(',')[1];
+const emArquivo = (tela) => new Promise((ok, falha) => tela.toBlob((b) => (b ? ok(b) : falha(new Error('Não consegui preparar a imagem. Tente outro print.'))), 'image/jpeg', 0.9));
 
 const emSegundos = (t) => (t ? (t.horas ?? 0) * 3600 + t.minutos * 60 + t.segundos : null);
 const duasCasas = (n) => Math.round(n * 100) / 100;
@@ -84,7 +89,7 @@ const descreverTreino = (treino) => (treino.ajuda
   : `O treino foi: ${treino.nome}, ${treino.destaque}. Não há parte principal separada: deixe voltas_principais vazia.`);
 
 export async function lerPrint(arquivo, treino) {
-  const imagem = await prepararImagem(arquivo);
+  const imagem = emBase64(await prepararImagem(arquivo));
   const texto = await chamarApi({
     instrucoes: INSTRUCOES,
     esforco: 'medium',
@@ -142,6 +147,18 @@ export function lerResposta(colado, treino) {
   } catch {
     throw new Error('Não encontrei os números no texto copiado. No Claude, copie a resposta inteira e volte aqui.');
   }
+  return normalizar(bruto, treino);
+}
+
+// Dentro do Claude: o mesmo pedido, com a imagem junto, e a resposta volta direto para o app.
+export async function lerPrintNoClaude(arquivo, treino) {
+  const imagem = await emArquivo(await prepararImagem(arquivo));
+  const bruto = await pedirAoClaude(pedidoDoPrint(treino), { json: true, images: [imagem] });
+  if (!bruto || typeof bruto !== 'object') throw new Error('Não consegui entender a leitura do print. Tente de novo.');
+  return normalizar(bruto, treino);
+}
+
+function normalizar(bruto, treino) {
   if (bruto.dia && bruto.dia !== treino.iso) {
     throw new Error('Essa resposta é do treino de outro dia. Abra aquele dia no Calendário ou faça um pedido novo aqui.');
   }

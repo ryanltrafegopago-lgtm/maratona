@@ -66,7 +66,6 @@ export const TIPOS = {
   forte: 'Ritmo forte',
   rm: 'Ritmo de maratona',
   maratona: 'Maratona',
-  forca: 'Força',
   descanso: 'Descanso',
 };
 
@@ -149,10 +148,6 @@ function treinoDeQuarta(texto) {
   throw new Error(`Treino de quarta não reconhecido: ${texto}`);
 }
 
-const FORCA = {
-  tipo: 'forca', destaque: '20 a 30 min', corrida: false, km: null,
-  passos: ['Agachamento', 'Afundo', 'Ponte de glúteo', 'Panturrilha', 'Prancha'].map((e) => `${e}: 3 séries`),
-};
 const DESCANSO = { tipo: 'descanso', destaque: 'Sem treino', corrida: false, km: null, passos: [] };
 
 // Devolve o treino da data, ou null se ela estiver fora das 40 semanas.
@@ -174,8 +169,6 @@ export function treinoDoDia(iso) {
   } else if (diaDaSemana === 4 && semana.sexta) {
     treino = { tipo: 'longao', destaque: `${semana.sexta} km`, corrida: true, km: semana.sexta,
       passos: [`Corra ${semana.sexta} km em ritmo leve`, 'Mantenha o mesmo ritmo confortável do começo ao fim'] };
-  } else if (diaDaSemana === 1 || diaDaSemana === 5) {
-    treino = FORCA;
   } else {
     treino = DESCANSO;
   }

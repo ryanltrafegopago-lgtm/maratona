@@ -1,10 +1,13 @@
 // Mini chat: monta o contexto do treino e cuida da janela de conversa.
-// Sem a chave da API, a pergunta vai para o Claude pela área de cópia, com o mesmo contexto.
+// Dentro do Claude, ele mesmo responde. No site, responde pela chave da API;
+// sem chave, a pergunta vai para o Claude pela área de cópia, com o mesmo contexto.
 import { PROVA, TOTAL_SEMANAS, treinoDoDia, hojeISO, dataLonga, dataCompleta,
   formatarKm, formatarTempo, formatarPace, calcularPace } from './plano.js';
 import { lerRegistros, lerChave } from './dados.js';
 import { chamarApi } from './api.js';
 import { levarAoClaude } from './claude.js';
+import { NO_CLAUDE } from './casa.js';
+import { pedirAoClaude } from './ia.js';
 import { h } from './tela.js';
 
 const RECENTES = 5;        // vão junto as 5 últimas anotações escritas e as 5 últimas corridas com tempo
@@ -56,13 +59,18 @@ ${ultimas.join('\n') || 'Nenhuma anotação ainda.'}
 </ultimas_anotacoes>`;
 }
 
-async function perguntar(iso, mensagens) {
-  const texto = await chamarApi({
-    instrucoes: montarContexto(iso),
-    esforco: 'low',
-    mensagens: mensagens.slice(-MAX_MENSAGENS),
-  });
-  return texto.replace(/\*\*(.+?)\*\*/g, '$1');
+const semNegrito = (texto) => texto.replace(/\*\*(.+?)\*\*/g, '$1');
+
+// "parcial" recebe a resposta enquanto o Claude escreve (só dentro do Claude).
+async function perguntar(iso, mensagens, parcial) {
+  const recentes = mensagens.slice(-MAX_MENSAGENS);
+  if (NO_CLAUDE) {
+    // O Claude não guarda nada entre pedidos: as instruções e o treino vão sempre na frente.
+    const { text } = await pedirAoClaude([{ role: 'user', content: montarContexto(iso) }, ...recentes],
+      { modelTier: 'quick', cache: false, onText: ({ text: ate }) => parcial(semNegrito(ate)) });
+    return semNegrito(text);
+  }
+  return semNegrito(await chamarApi({ instrucoes: montarContexto(iso), esforco: 'low', mensagens: recentes }));
 }
 
 /* ---------- janela ---------- */
@@ -86,7 +94,7 @@ export function abrirChat(iso) {
   if (esperando && diaAberto === iso) { janela.showModal(); ajustarAltura(); return; }
   diaAberto = iso;
   const treino = treinoDoDia(iso);
-  const temChave = Boolean(lerChave());
+  const temChave = NO_CLAUDE || Boolean(lerChave());
   $('#chat-treino').textContent = `${treino.nome}, ${treino.destaque}`;
   lista.replaceChildren();
   enviar.textContent = temChave ? 'Enviar' : 'Abrir Claude';
@@ -120,7 +128,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const pergunta = campo.value.trim();
   if (!pergunta || esperando) return;
-  if (!lerChave()) { perguntarNoClaude(pergunta); return; }
+  if (!NO_CLAUDE && !lerChave()) { perguntarNoClaude(pergunta); return; }
 
   const iso = diaAberto;
   const conversa = conversas.get(iso);
@@ -129,11 +137,14 @@ form.addEventListener('submit', async (e) => {
   const pensando = balao('Pensando…');
   campo.value = '';
   esperando = enviar.disabled = true;
+  let respondeu = false;
 
   try {
-    const texto = await perguntar(iso, [...conversa, { role: 'user', content: pergunta }]);
+    const escrever = (texto) => { if (pensando.isConnected) { pensando.textContent = texto; pensando.scrollIntoView({ block: 'end' }); } };
+    const texto = await perguntar(iso, [...conversa, { role: 'user', content: pergunta }], escrever);
     conversa.push({ role: 'user', content: pergunta }, { role: 'assistant', content: texto });
-    if (pensando.isConnected) balao(texto);
+    escrever(texto);
+    respondeu = true; // o balão do "Pensando…" vira a resposta
   } catch (erro) {
     // Devolve a pergunta ao campo para reenviar sem digitar de novo.
     if (pensando.isConnected) {
@@ -142,7 +153,7 @@ form.addEventListener('submit', async (e) => {
       if (!campo.value) campo.value = pergunta;
     }
   } finally {
-    pensando.remove();
+    if (!respondeu) pensando.remove();
     esperando = enviar.disabled = false;
   }
 });

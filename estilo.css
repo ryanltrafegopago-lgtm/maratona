@@ -63,6 +63,7 @@ h2 { font-size: 22px; }
 
 /* só aparece se o app demorar para abrir */
 .sem-carregar { display: grid; gap: 16px; animation: surgir 0s 5s both; }
+.sem-carregar.carregando { animation-delay: 0.6s; } /* dentro do Claude, enquanto busca os registros */
 @keyframes surgir { from { visibility: hidden; } to { visibility: visible; } }
 
 /* topo */

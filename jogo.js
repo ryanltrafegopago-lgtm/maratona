@@ -5,7 +5,7 @@ import { DIAS, SEMANAS, hojeISO } from './plano.js';
 
 export const XP_TEMPO = 10;   // corrida com o tempo anotado
 export const XP_SEMANA = 50;  // semana com todos os treinos feitos
-const XP_FIXO = { tiros: 80, forte: 80, forca: 30, descanso: 10, maratona: 1000 };
+const XP_FIXO = { tiros: 80, forte: 80, descanso: 10, maratona: 1000 };
 
 // O XP vem da distância planejada, não da corrida: correr além do plano não rende mais pontos.
 export const xpDoTreino = (treino) => XP_FIXO[treino.tipo] ?? treino.km * 10;
@@ -13,7 +13,8 @@ export const xpDoTreino = (treino) => XP_FIXO[treino.tipo] ?? treino.km * 10;
 // Os níveis contam uma maratona, da largada à chegada.
 const NIVEIS = ['Largada', 'Aquecimento', 'Trote firme', 'Fôlego novo', 'Perna forte', 'Meia distância',
   'Fundista', 'Asfalto quente', 'Motor a diesel', 'Quilômetro 35', 'Reta final', 'Linha de chegada'];
-const xpParaNivel = (n) => 150 * n * (n - 1); // 0, 300, 900, 1800, 3000…
+// Escala feita para o último nível chegar só com a maratona: o plano inteiro rende cerca de 18.400 XP.
+const xpParaNivel = (n) => 135 * n * (n - 1); // 0, 270, 810, 1620, 2700…
 
 function nivelDe(xp) {
   let n = 1;
@@ -28,11 +29,11 @@ function nivelDe(xp) {
 // placa: o que vai escrito no número de peito. valor: quanto já foi feito. meta: quanto precisa.
 const CONQUISTAS = [
   { placa: '1ª', nome: 'Primeira corrida', meta: 1, valor: (c) => c.corridas },
-  { placa: '5/5', nome: 'Semana completa', meta: 1, valor: (c) => c.semanasCompletas },
+  { placa: '3/3', nome: 'Semana completa', meta: 1, valor: (c) => c.semanasCompletas },
   { placa: '10', nome: '10 treinos seguidos', meta: 10, valor: (c) => c.recorde },
   { placa: 'ZZZ', nome: '8 descansos marcados', meta: 8, valor: (c) => c.descansos },
   { placa: '100', nome: '100 km somados', meta: 100, valor: (c) => Math.floor(c.km) },
-  { placa: 'x10', nome: '10 sessões de força', meta: 10, valor: (c) => c.forcas },
+  { placa: '15K', nome: 'Longão de 15 km', meta: 15, valor: (c) => c.maiorLongao },
   { placa: '4x', nome: '4 semanas completas', meta: 4, valor: (c) => c.semanasCompletas },
   { placa: 'V10', nome: '10 treinos de velocidade', meta: 10, valor: (c) => c.velocidade },
   { placa: 'AB', nome: '10 anotações escritas', meta: 10, valor: (c) => c.notas },
@@ -45,7 +46,7 @@ const CONQUISTAS = [
 ];
 
 export function calcularJogo(registros, hoje = hojeISO()) {
-  const c = { xp: 0, treinos: 0, corridas: 0, km: 0, maiorLongao: 0, forcas: 0, descansos: 0, velocidade: 0,
+  const c = { xp: 0, treinos: 0, corridas: 0, km: 0, maiorLongao: 0, descansos: 0, velocidade: 0,
     notas: 0, maratona: 0, sequencia: 0, recorde: 0, semanasCompletas: 0 };
 
   for (const dia of DIAS) {
@@ -60,7 +61,6 @@ export function calcularJogo(registros, hoje = hojeISO()) {
         c.km += r.km ?? 0;
         if (r.seg) c.xp += XP_TEMPO;
       }
-      if (dia.tipo === 'forca') c.forcas++;
       if (dia.tipo === 'descanso') c.descansos++;
       if (['tiros', 'forte', 'rm'].includes(dia.tipo)) c.velocidade++;
       if (dia.tipo === 'longao') c.maiorLongao = Math.max(c.maiorLongao, dia.km);
