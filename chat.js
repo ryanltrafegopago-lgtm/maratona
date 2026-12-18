@@ -13,7 +13,7 @@ import { h } from './tela.js';
 const RECENTES = 5;        // vão junto as 5 últimas anotações escritas e as 5 últimas corridas com tempo
 const MAX_MENSAGENS = 11;  // ímpar, para o histórico enviado sempre começar por uma pergunta
 
-const INSTRUCOES = `Você tira dúvidas dentro de um app pessoal de treino. Quem pergunta está seguindo um plano de ${TOTAL_SEMANAS} semanas para correr uma maratona em ${dataCompleta(PROVA)}.
+const INSTRUCOES = `Você tira dúvidas dentro de um app pessoal de treino. Quem pergunta está seguindo um plano de ${TOTAL_SEMANAS} semanas para correr uma maratona em ${dataCompleta(PROVA)}. A rotina é: força leve na segunda e na quarta, corrida com qualidade na terça, longão leve na sexta, descanso na quinta, no sábado e no domingo.
 
 Como responder:
 - Sempre em português do Brasil, em até 4 frases curtas, direto ao ponto.
@@ -42,14 +42,14 @@ function montarContexto(iso) {
     ...outros.filter((d) => registros[d].seg).slice(0, RECENTES),
   ]);
   const ultimas = [...escolhidos].sort().reverse()
-    .map((d) => `- ${dataCompleta(d)}, ${treinoDoDia(d).nome}, ${treinoDoDia(d).destaque}: ${descreverRegistro(registros[d])}`);
+    .map((d) => `- ${dataCompleta(d)}, ${treinoDoDia(d).titulo}, ${treinoDoDia(d).destaque}: ${descreverRegistro(registros[d])}`);
 
   return `${INSTRUCOES}
 
 Hoje é ${dataCompleta(hojeISO())}.
 
 <treino_do_dia>
-${dataLonga(iso)} (${dataCompleta(iso)}), semana ${treino.semana} de ${TOTAL_SEMANAS}: ${treino.nome}, ${treino.destaque}.
+${dataLonga(iso)} (${dataCompleta(iso)}), semana ${treino.semana} de ${TOTAL_SEMANAS}: ${treino.titulo}, ${treino.destaque}.
 ${treino.passos.map((p) => `- ${p}`).join('\n')}
 Registro deste dia: ${registros[iso] ? descreverRegistro(registros[iso]) : 'nada anotado ainda'}.
 </treino_do_dia>
@@ -95,7 +95,7 @@ export function abrirChat(iso) {
   diaAberto = iso;
   const treino = treinoDoDia(iso);
   const temChave = NO_CLAUDE || Boolean(lerChave());
-  $('#chat-treino').textContent = `${treino.nome}, ${treino.destaque}`;
+  $('#chat-treino').textContent = `${treino.titulo}, ${treino.destaque}`;
   lista.replaceChildren();
   enviar.textContent = temChave ? 'Enviar' : 'Abrir Claude';
 

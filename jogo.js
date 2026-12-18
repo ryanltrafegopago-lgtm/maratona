@@ -5,7 +5,7 @@ import { DIAS, SEMANAS, hojeISO } from './plano.js';
 
 export const XP_TEMPO = 10;   // corrida com o tempo anotado
 export const XP_SEMANA = 50;  // semana com todos os treinos feitos
-const XP_FIXO = { tiros: 80, forte: 80, descanso: 10, maratona: 1000 };
+const XP_FIXO = { tiros: 80, forte: 80, forca: 30, livre: 50, descanso: 10, maratona: 1000 };
 
 // O XP vem da distância planejada, não da corrida: correr além do plano não rende mais pontos.
 export const xpDoTreino = (treino) => XP_FIXO[treino.tipo] ?? treino.km * 10;
@@ -13,8 +13,8 @@ export const xpDoTreino = (treino) => XP_FIXO[treino.tipo] ?? treino.km * 10;
 // Os níveis contam uma maratona, da largada à chegada.
 const NIVEIS = ['Largada', 'Aquecimento', 'Trote firme', 'Fôlego novo', 'Perna forte', 'Meia distância',
   'Fundista', 'Asfalto quente', 'Motor a diesel', 'Quilômetro 35', 'Reta final', 'Linha de chegada'];
-// Escala feita para o último nível chegar só com a maratona: o plano inteiro rende cerca de 18.400 XP.
-const xpParaNivel = (n) => 135 * n * (n - 1); // 0, 270, 810, 1620, 2700…
+// Escala feita para o último nível chegar só com a maratona: o plano inteiro rende cerca de 17.500 XP.
+const xpParaNivel = (n) => 130 * n * (n - 1); // 0, 260, 780, 1560, 2600…
 
 function nivelDe(xp) {
   let n = 1;
@@ -29,7 +29,7 @@ function nivelDe(xp) {
 // placa: o que vai escrito no número de peito. valor: quanto já foi feito. meta: quanto precisa.
 const CONQUISTAS = [
   { placa: '1ª', nome: 'Primeira corrida', meta: 1, valor: (c) => c.corridas },
-  { placa: '3/3', nome: 'Semana completa', meta: 1, valor: (c) => c.semanasCompletas },
+  { placa: '4/4', nome: 'Semana completa', meta: 1, valor: (c) => c.semanasCompletas },
   { placa: '10', nome: '10 treinos seguidos', meta: 10, valor: (c) => c.recorde },
   { placa: 'ZZZ', nome: '8 descansos marcados', meta: 8, valor: (c) => c.descansos },
   { placa: '100', nome: '100 km somados', meta: 100, valor: (c) => Math.floor(c.km) },
@@ -45,8 +45,11 @@ const CONQUISTAS = [
   { placa: '42K', nome: 'Maratonista', meta: 1, valor: (c) => c.maratona },
 ];
 
+// Num dia livre, só conta como corrida se eu anotei distância ou tempo.
+export const foiCorrida = (dia, r) => dia.corrida && (dia.tipo !== 'livre' || Boolean(r.km || r.seg));
+
 export function calcularJogo(registros, hoje = hojeISO()) {
-  const c = { xp: 0, treinos: 0, corridas: 0, km: 0, maiorLongao: 0, descansos: 0, velocidade: 0,
+  const c = { xp: 0, corridas: 0, km: 0, maiorLongao: 0, descansos: 0, velocidade: 0,
     notas: 0, maratona: 0, sequencia: 0, recorde: 0, semanasCompletas: 0 };
 
   for (const dia of DIAS) {
@@ -55,8 +58,7 @@ export function calcularJogo(registros, hoje = hojeISO()) {
     if (r?.nota) c.notas++;
     if (feito) {
       c.xp += xpDoTreino(dia);
-      if (dia.ehTreino) c.treinos++;
-      if (dia.corrida) {
+      if (foiCorrida(dia, r)) {
         c.corridas++;
         c.km += r.km ?? 0;
         if (r.seg) c.xp += XP_TEMPO;
@@ -66,8 +68,8 @@ export function calcularJogo(registros, hoje = hojeISO()) {
       if (dia.tipo === 'longao') c.maiorLongao = Math.max(c.maiorLongao, dia.km);
       if (dia.tipo === 'maratona') c.maratona = 1;
     }
-    // Descanso não quebra a sequência, e o treino de hoje só conta depois de feito.
-    if (dia.ehTreino && dia.iso <= hoje) {
+    // Descanso e dia livre não quebram a sequência, e o treino de hoje só conta depois de feito.
+    if (dia.iso <= hoje && (dia.ehTreino || (dia.tipo === 'livre' && feito))) {
       if (feito) c.recorde = Math.max(c.recorde, ++c.sequencia);
       else if (dia.iso < hoje) c.sequencia = 0;
     }
@@ -85,7 +87,7 @@ export function calcularJogo(registros, hoje = hojeISO()) {
 export function semanaDoJogo(numero, registros) {
   const treinos = DIAS.slice((numero - 1) * 7, numero * 7).filter((d) => d.ehTreino);
   const feitos = treinos.filter((d) => registros[d.iso]?.feito).length;
-  return { treinos, feitos, completa: feitos === treinos.length };
+  return { treinos, feitos, completa: treinos.length > 0 && feitos === treinos.length };
 }
 
 // O que mudou entre dois momentos, para a comemoração.

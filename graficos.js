@@ -4,7 +4,7 @@ import { h, svg } from './tela.js';
 // Trilha das 40 semanas: o relevo é a distância de cada longão, e o corredor está na semana atual.
 export function trilha(semanaAtual) {
   const L = 343, A = 92, CHAO = A, ESQ = 14, DIR = 14;
-  const pontos = SEMANAS.map((s, i) => [ESQ + (i / (SEMANAS.length - 1)) * (L - ESQ - DIR), CHAO - 6 - (s.sexta ?? 42.2) * 1.15]);
+  const pontos = SEMANAS.map((s, i) => [ESQ + (i / (SEMANAS.length - 1)) * (L - ESQ - DIR), CHAO - 6 - (s.livre ? 5 : s.sexta ?? 42.2) * 1.15]);
   // Curva que passa por todos os pontos (Catmull-Rom).
   const curva = (pts) => pts.slice(1).map(([x, y], i) => {
     const [a, b, c, d] = [pts[i - 1] ?? pts[i], pts[i], pts[i + 1], pts[i + 2] ?? pts[i + 1]];
@@ -77,7 +77,7 @@ export function graficoLongao(largura, feitos, semanaInicial) {
     coluna.setAttribute('x', x(i));
     const plano = SEMANAS[i].sexta;
     leitura.replaceChildren(`Semana ${i + 1}: `,
-      ...(plano ? [h('b', {}, `${formatarKm(feitos[i])} km`), ` de ${plano} km`] : ['sem longão, é a semana da prova']));
+      ...(plano ? [h('b', {}, `${formatarKm(feitos[i])} km`), ` de ${plano} km`] : [SEMANAS[i].livre ? 'semana livre, sem longão no plano' : 'sem longão, é a semana da prova']));
   });
 
   return [leitura, grafico, h('p', { class: 'chave' },

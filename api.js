@@ -6,8 +6,8 @@ const MODELO = 'claude-haiku-5-5';
 
 function explicarErro(status, corpo) {
   const detalhe = corpo?.error?.message ?? '';
-  if (status === 402 || /credit balance/i.test(detalhe)) return 'Sua conta da API está sem créditos. Para usar o app do Claude no lugar dela, remova a chave em Ajustes.';
-  if (status === 401) return 'A chave da API não foi aceita. Confira em Ajustes.';
+  if (status === 402 || /credit balance/i.test(detalhe)) return 'Sua conta da API está sem créditos. Para usar o app do Claude no lugar dela, remova a chave em Configurações.';
+  if (status === 401) return 'A chave da API não foi aceita. Confira em Configurações.';
   if (status === 403) return 'Essa chave não tem permissão para usar a API.';
   if (status === 429) return 'Limite de uso atingido. Espere um minuto e tente de novo.';
   if (status >= 500) return 'A API está fora do ar no momento. Tente de novo daqui a pouco.';

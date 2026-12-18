@@ -143,7 +143,8 @@ export function gravarPendentes() {
 
 export function situacao(treino, registros, hoje = hojeISO()) {
   if (registros[treino.iso]?.feito) return 'feito';
-  if (!treino.ehTreino) return 'descanso';
+  if (treino.tipo === 'descanso') return 'descanso';
+  if (treino.tipo === 'livre') return 'pendente'; // dá para marcar, mas nunca conta como perdido
   return treino.iso < hoje ? 'perdido' : 'pendente';
 }
 

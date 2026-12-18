@@ -4,7 +4,7 @@ import { lerRegistros, gravar, situacao, lerChave, salvarChave, apagarChave,
   criarBackup, lerBackup, restaurarBackup, conectar, recarregar, gravarPendentes, quandoFalhar } from './dados.js';
 import { h, svg, avisar } from './tela.js';
 import { trilha, graficoLongao, graficoPace, diasAteProva } from './graficos.js';
-import { calcularJogo, compararJogo, semanaDoJogo, xpDoTreino, XP_TEMPO, XP_SEMANA } from './jogo.js';
+import { calcularJogo, compararJogo, semanaDoJogo, foiCorrida, xpDoTreino, XP_TEMPO, XP_SEMANA } from './jogo.js';
 import { festejar, placa, barra } from './festa.js';
 import { convite } from './instalar.js';
 import { abrirChat } from './chat.js';
@@ -17,7 +17,7 @@ const tela = document.querySelector('#tela');
 
 /* ---------- peças comuns ---------- */
 
-const botaoAjustes = () => h('a', { class: 'icone', href: '#ajustes', 'aria-label': 'Ajustes' },
+const botaoAjustes = () => h('a', { class: 'icone', href: '#ajustes', 'aria-label': 'Configurações' },
   svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' },
     svg('path', { d: 'M4 7h9M19 7h1M4 17h1M11 17h9' }),
     svg('circle', { cx: 16, cy: 7, r: 2.6 }), svg('circle', { cx: 8, cy: 17, r: 2.6 })));
@@ -76,6 +76,7 @@ function placarDoJogador() {
 const NOMES_DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 function missaoDaSemana(numero) {
+  if (SEMANAS[numero - 1].livre) return comecoDoPlano();
   const registros = lerRegistros();
   const hoje = hojeISO();
   const { treinos, feitos, completa } = semanaDoJogo(numero, registros);
@@ -85,6 +86,15 @@ function missaoDaSemana(numero) {
       h('span', { class: t.iso === hoje ? 'hoje' : null }, marca(situacao(t, registros, hoje)), NOMES_DIAS[diasEntre(INICIO, t.iso) % 7]))),
     h('p', { class: 'suave' }, completa ? `Os ${treinos.length} treinos estão feitos. Bônus garantido.`
       : `${plural(feitos, 'treino feito', 'treinos feitos')} de ${treinos.length}. Complete todos para ganhar o bônus.`));
+}
+
+// Na semana livre não há missão: o cartão mostra quando o plano começa.
+function comecoDoPlano() {
+  const inicio = DIAS.find((d) => d.ehTreino).iso;
+  return h('section', { class: 'cartao claro' },
+    h('h2', {}, `O plano começa em ${dataCurta(inicio)}`),
+    h('p', {}, 'Esta semana é livre: marque o que fizer. Nenhum dia dela conta como perdido.'),
+    h('a', { class: 'botao leve', href: `#dia-${inicio}` }, 'Ver o primeiro treino'));
 }
 
 /* ---------- treino de um dia (usado em Hoje e no Calendário) ---------- */
@@ -291,9 +301,10 @@ function blocoDoDia(treino) {
 
   return [
     h('section', { class: 'cartao amarelo treino' },
-      h('div', { class: 'linha-titulo' }, h('p', { class: 'nome' }, treino.nome), h('span', { class: 'xp' }, `+${xpDoTreino(treino)} XP`)),
-      h('p', { class: 'numero' }, treino.destaque),
+      h('div', { class: 'linha-titulo' }, h('p', { class: 'nome' }, treino.titulo), h('span', { class: 'xp' }, `+${xpDoTreino(treino)} XP`)),
+      h('p', { class: `numero ${treino.destaque.length > 8 ? 'longo' : ''}` }, treino.destaque),
       treino.tipo === 'descanso' && h('p', {}, 'Dia de recuperar. Nada para correr.'),
+      treino.tipo === 'livre' && h('p', {}, 'Se correu, anote abaixo. Se fez outro treino, é só marcar como feito.'),
       passos.length > 0 && h('ol', {}, passos)),
     corrida && corrida.cartao,
     h('label', { class: 'feito', for: 'feito' }, feito, 'Feito'),
@@ -343,7 +354,7 @@ function telaCalendario() {
   const semanaAtual = treinoDoDia(hoje)?.semana;
 
   return [
-    topo('Calendário', 'Toque em um dia para abrir e marcar'),
+    topo('Calendário', 'Força na segunda e na quarta, qualidade na terça, longão na sexta. Toque em um dia para abrir e marcar.'),
     h('p', { class: 'legenda' }, ['feito', 'perdido', 'pendente', 'descanso'].map((s) => h('span', {}, marca(s), s[0].toUpperCase() + s.slice(1)))),
     SEMANAS.map((semana) => {
       const dias = DIAS.slice((semana.numero - 1) * 7, semana.numero * 7);
@@ -351,19 +362,19 @@ function telaCalendario() {
       const cor = completa ? 'amarelo' : semana.numero === semanaAtual ? 'claro' : '';
       return h('section', { class: `semana ${cor}`, id: `semana-${semana.numero}` },
         h('header', {}, h('h2', {}, `Semana ${semana.numero}`),
-          h('p', {}, completa ? 'Completa' : `${feitos} de ${treinos.length}`)),
-        h('p', { class: 'resumo' }, `${dataCurta(dias[0].iso)} a ${dataCurta(dias[6].iso)}`, h('br'), `Seg ${semana.segunda} km, qua ${semana.quarta}, ${semana.sexta ? `sex ${semana.sexta} km` : 'dom maratona'}`),
+          h('p', {}, semana.livre ? 'Livre' : completa ? 'Completa' : `${feitos} de ${treinos.length}`)),
+        h('p', { class: 'resumo' }, `${dataCurta(dias[0].iso)} a ${dataCurta(dias[6].iso)}`, h('br'), semana.livre ? 'Sem treino marcado: anote o que fizer' : `Ter ${semana.terca.resumo}, ${semana.sexta ? `sex ${semana.sexta} km` : 'dom maratona'}`),
         h('div', { class: 'dias' }, dias.map((dia, i) => {
           const s = situacao(dia, registros, hoje);
           return h('a', { href: `#dia-${dia.iso}`, class: dia.iso === hoje ? 'hoje' : null,
-            'aria-label': `${dataLonga(dia.iso)}: ${dia.nome}${dia.ehTreino ? `, ${dia.destaque}` : ''}${s === 'descanso' ? '' : `, ${SITUACOES[s]}`}` },
+            'aria-label': `${dataLonga(dia.iso)}: ${dia.titulo}${dia.ehTreino ? `, ${dia.destaque}` : ''}${s === 'descanso' ? '' : `, ${SITUACOES[s]}`}` },
             h('span', {}, INICIAIS[i]), h('b', {}, String(Number(dia.iso.slice(8)))), marca(s));
         })));
     }),
   ];
 }
 
-const FILTROS = { leve: 'Leve', longao: 'Longão', tiros: 'Tiros', forte: 'Forte', rm: 'Ritmo de maratona', maratona: 'Maratona' };
+const FILTROS = { leve: 'Leve', longao: 'Longão', tiros: 'Tiros', forte: 'Forte', rm: 'Ritmo de maratona', livre: 'Semana livre', maratona: 'Maratona' };
 const LINHAS_HISTORICO = 10;
 let tipoEscolhido = null;
 
@@ -372,19 +383,22 @@ function telaProgresso() {
   const hoje = hojeISO();
   const largura = Math.min(tela.clientWidth, 560) - 64; // margens da tela e do cartão
   const feitos = DIAS.filter((d) => registros[d.iso]?.feito);
-  const corridas = feitos.filter((d) => d.corrida).map((d) => {
+  const corridas = feitos.filter((d) => foiCorrida(d, registros[d.iso])).map((d) => {
     const { km, seg } = registros[d.iso];
     return { ...d, km, seg, pace: calcularPace(km, seg) };
   });
 
+  // Os dias livres que eu marcar entram na conta, e no total também.
+  const concluidos = feitos.filter((d) => d.tipo !== 'descanso');
+  const total = DIAS.filter((d) => d.ehTreino).length + concluidos.filter((d) => d.tipo === 'livre').length;
   const longoes = SEMANAS.map((s) => corridas.find((c) => c.semana === s.numero && c.tipo === 'longao')?.km ?? 0);
   const semanaAtual = treinoDoDia(hoje)?.semana ?? (hoje < INICIO ? 1 : TOTAL_SEMANAS);
 
   return [
     topo('Progresso'),
     h('div', { class: 'placar' },
-      h('section', { class: 'cartao claro' }, h('strong', { class: 'grande' }, String(feitos.filter((d) => d.ehTreino).length)),
-        h('p', { class: 'suave' }, `de ${DIAS.filter((d) => d.ehTreino).length} treinos concluídos`)),
+      h('section', { class: 'cartao claro' }, h('strong', { class: 'grande' }, String(concluidos.length)),
+        h('p', { class: 'suave' }, `de ${total} treinos concluídos`)),
       h('section', { class: 'cartao claro' }, h('strong', { class: 'grande' }, String(diasAteProva(hoje))),
         h('p', { class: 'suave' }, `${diasAteProva(hoje) === 1 ? 'dia' : 'dias'} até a prova, em ${dataCompleta(PROVA)}`))),
     h('section', { class: 'cartao' }, h('h2', {}, 'Longão por semana (km)'), graficoLongao(largura, longoes, semanaAtual)),
@@ -443,7 +457,7 @@ function telaConquistas() {
     h('section', { class: 'cartao' },
       h('h2', {}, 'Como ganhar XP'),
       h('ul', { class: 'regras' }, [
-        ['Corrida leve, longão e ritmo de maratona', '10 por km do plano'], ['Tiros e ritmo forte', '80'], ['Descanso marcado', '10'],
+        ['Corrida leve, longão e ritmo de maratona', '10 por km do plano'], ['Tiros e ritmo forte', '80'], ['Força', '30'], ['Dia livre da semana 1', '50'], ['Descanso marcado', '10'],
         ['Anotar o tempo da corrida', `${XP_TEMPO}`], ['Completar a semana', `${XP_SEMANA}`], ['Maratona', '1000'],
       ].map(([o, quanto]) => h('li', {}, h('span', {}, o), h('b', {}, quanto)))),
       h('p', { class: 'ajuda' }, 'Correr além do plano não rende mais XP, e faltar não tira o que você já ganhou. Com dor, descanse.')),
@@ -451,7 +465,7 @@ function telaConquistas() {
 }
 
 function telaAjustes() {
-  return [h('a', { class: 'voltar', href: '#hoje' }, '‹ Hoje'), h('div', { class: 'topo' }, h('h1', {}, 'Ajustes')),
+  return [h('a', { class: 'voltar', href: '#hoje' }, '‹ Hoje'), h('div', { class: 'topo' }, h('h1', {}, 'Configurações')),
     ...(NO_CLAUDE ? [avisoSemConta(), cartaoClaude()] : [convite({ dispensavel: false }), cartaoChave()]), cartaoBackup()];
 }
 

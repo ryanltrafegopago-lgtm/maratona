@@ -119,6 +119,7 @@ h2 { font-size: 22px; }
 .treino .nome { font-weight: 600; font-size: 17px; }
 .xp { flex: none; font-size: 18px; padding: 7px 10px 6px; border-radius: 8px; background: var(--marinho); color: var(--amarelo); white-space: nowrap; }
 .treino .numero { font-size: clamp(60px, 21vw, 92px); line-height: .95; letter-spacing: -.01em; margin: 8px 0 12px; }
+.treino .numero.longo { font-size: clamp(44px, 15vw, 68px); }
 .treino ol, .treino ul { list-style: none; padding: 0; }
 .treino li { display: flex; gap: 12px; padding: 11px 0; border-top: 2px solid var(--linha); }
 .treino li:last-child { padding-bottom: 0; }
@@ -126,7 +127,7 @@ h2 { font-size: 22px; }
 .treino ol li::before { content: counter(passo); flex: none; width: 1em; font: 800 20px/1.25 var(--placa); }
 
 /* missão da semana */
-.pinos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0 10px; }
+.pinos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 10px; }
 .pinos span { display: grid; justify-items: center; gap: 5px; font-size: 13px; color: var(--texto-2); }
 .pinos .hoje { color: var(--texto); font-weight: 700; }
 .pinos .marca { width: 34px; height: 34px; font-size: 18px; }

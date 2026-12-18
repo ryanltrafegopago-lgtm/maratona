@@ -67,7 +67,7 @@ function completar(km, seg, ritmo) {
 export function interpretar(lido, treino) {
   if (!lido.e_corrida) throw new Error('Não encontrei os números de uma corrida nessa imagem. Tente outro print.');
   const fator = lido.unidade === 'mi' ? KM_POR_MILHA : 1;
-  const temTrotes = Boolean(treino.ajuda);
+  const temTrotes = Boolean(treino.trotesAParte);
 
   if (temTrotes && lido.voltas_principais.length) {
     const km = lido.voltas_principais.reduce((soma, v) => soma + v.distancia, 0) * fator;
@@ -84,9 +84,9 @@ export function interpretar(lido, treino) {
   return { ...total, inteiro: temTrotes && !soPrincipal };
 }
 
-const descreverTreino = (treino) => (treino.ajuda
+const descreverTreino = (treino) => (treino.trotesAParte
   ? `O treino foi: ${treino.passos.join('; ')}. A parte principal é: ${treino.passos[1]}.`
-  : `O treino foi: ${treino.nome}, ${treino.destaque}. Não há parte principal separada: deixe voltas_principais vazia.`);
+  : `O treino foi: ${treino.titulo}, ${treino.destaque}. Não há parte principal separada: deixe voltas_principais vazia.`);
 
 export async function lerPrint(arquivo, treino) {
   const imagem = emBase64(await prepararImagem(arquivo));

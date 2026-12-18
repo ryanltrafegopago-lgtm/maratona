@@ -1,6 +1,6 @@
 // Faz o app abrir sem internet. Mostra na hora a cópia guardada e, havendo internet,
 // busca a versão nova em segundo plano: uma atualização aparece na abertura seguinte.
-const CACHE = 'maratona-v3'; // mude o número a cada versão publicada, para ela entrar inteira de uma vez
+const CACHE = 'maratona-v4'; // mude o número a cada versão publicada, para ela entrar inteira de uma vez
 const ARQUIVOS = [
   './', 'estilo.css', 'app.js', 'plano.js', 'dados.js', 'tela.js', 'graficos.js', 'jogo.js', 'festa.js', 'instalar.js',
   'api.js', 'chat.js', 'print.js', 'claude.js', 'casa.js', 'ia.js',
