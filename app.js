@@ -354,7 +354,7 @@ function telaCalendario() {
   const semanaAtual = treinoDoDia(hoje)?.semana;
 
   return [
-    topo('Calendário', 'Força na segunda e na quarta, qualidade na terça, longão na sexta. Toque em um dia para abrir e marcar.'),
+    topo('Calendário', 'Qualidade na terça, longão na sexta. Toque em um dia para abrir e marcar.'),
     h('p', { class: 'legenda' }, ['feito', 'perdido', 'pendente', 'descanso'].map((s) => h('span', {}, marca(s), s[0].toUpperCase() + s.slice(1)))),
     SEMANAS.map((semana) => {
       const dias = DIAS.slice((semana.numero - 1) * 7, semana.numero * 7);
@@ -457,7 +457,7 @@ function telaConquistas() {
     h('section', { class: 'cartao' },
       h('h2', {}, 'Como ganhar XP'),
       h('ul', { class: 'regras' }, [
-        ['Corrida leve, longão e ritmo de maratona', '10 por km do plano'], ['Tiros e ritmo forte', '80'], ['Força', '30'], ['Dia livre da semana 1', '50'], ['Descanso marcado', '10'],
+        ['Corrida leve, longão e ritmo de maratona', '10 por km do plano'], ['Tiros e ritmo forte', '80'], ['Dia livre da semana 1', '50'], ['Descanso marcado', '10'],
         ['Anotar o tempo da corrida', `${XP_TEMPO}`], ['Completar a semana', `${XP_SEMANA}`], ['Maratona', '1000'],
       ].map(([o, quanto]) => h('li', {}, h('span', {}, o), h('b', {}, quanto)))),
       h('p', { class: 'ajuda' }, 'Correr além do plano não rende mais XP, e faltar não tira o que você já ganhou. Com dor, descanse.')),

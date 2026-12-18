@@ -1,5 +1,5 @@
 // Plano de treino: dados e regras, sem nada de tela.
-// Rotina: força leve na segunda e na quarta, corrida com qualidade na terça, longão na sexta.
+// Rotina: corrida com qualidade na terça e longão na sexta. Os outros dias são de descanso.
 // Para mudar o plano, edite a tabela abaixo (semana: terça | sexta em km).
 
 export const INICIO = '2026-12-14'; // segunda-feira da semana 1; todos os dias são contados a partir dela
@@ -55,7 +55,6 @@ export const TIPOS = {
   tiros: 'Tiros',
   forte: 'Ritmo forte',
   rm: 'Ritmo de maratona',
-  forca: 'Força leve',
   livre: 'Dia livre',
   maratona: 'Maratona',
   descanso: 'Descanso',
@@ -155,12 +154,10 @@ export function formatarPace(segPorKm) {
 
 /* ---------- treino de cada dia ---------- */
 
-const FORCA = { tipo: 'forca', destaque: '20 a 30 min', km: null,
-  passos: ['Agachamento', 'Afundo', 'Ponte de glúteo', 'Panturrilha', 'Prancha'].map((e) => `${e}: 3 séries`) };
 const LIVRE = { tipo: 'livre', destaque: 'Sem plano', corrida: true, km: null, passos: [] };
 const DESCANSO = { tipo: 'descanso', destaque: 'Sem treino', km: null, passos: [] };
 
-const SEGUNDA = 0, TERCA = 1, QUARTA = 2, SEXTA = 4; // dias depois da segunda-feira da semana
+const TERCA = 1, SEXTA = 4; // dias depois da segunda-feira da semana
 
 // Devolve o treino da data, ou null se ela estiver fora das 40 semanas.
 export function treinoDoDia(iso) {
@@ -175,8 +172,6 @@ export function treinoDoDia(iso) {
       passos: ['Dia da prova: 42,2 km', 'Comece no seu ritmo de maratona, sem acelerar na largada'] };
   } else if (semana.livre) {
     treino = LIVRE;
-  } else if (diaDaSemana === SEGUNDA || diaDaSemana === QUARTA) {
-    treino = FORCA;
   } else if (diaDaSemana === TERCA) {
     treino = { ...semana.terca, corrida: true, destaque: `${semana.terca.km} km` };
   } else if (diaDaSemana === SEXTA && semana.sexta) {

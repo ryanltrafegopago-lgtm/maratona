@@ -5,7 +5,7 @@ import { DIAS, SEMANAS, hojeISO } from './plano.js';
 
 export const XP_TEMPO = 10;   // corrida com o tempo anotado
 export const XP_SEMANA = 50;  // semana com todos os treinos feitos
-const XP_FIXO = { tiros: 80, forte: 80, forca: 30, livre: 50, descanso: 10, maratona: 1000 };
+const XP_FIXO = { tiros: 80, forte: 80, livre: 50, descanso: 10, maratona: 1000 };
 
 // O XP vem da distância planejada, não da corrida: correr além do plano não rende mais pontos.
 export const xpDoTreino = (treino) => XP_FIXO[treino.tipo] ?? treino.km * 10;
@@ -13,8 +13,8 @@ export const xpDoTreino = (treino) => XP_FIXO[treino.tipo] ?? treino.km * 10;
 // Os níveis contam uma maratona, da largada à chegada.
 const NIVEIS = ['Largada', 'Aquecimento', 'Trote firme', 'Fôlego novo', 'Perna forte', 'Meia distância',
   'Fundista', 'Asfalto quente', 'Motor a diesel', 'Quilômetro 35', 'Reta final', 'Linha de chegada'];
-// Escala feita para o último nível chegar só com a maratona: o plano inteiro rende cerca de 17.500 XP.
-const xpParaNivel = (n) => 130 * n * (n - 1); // 0, 260, 780, 1560, 2600…
+// Escala feita para o último nível chegar só com a maratona: o plano inteiro rende cerca de 16.000 XP.
+const xpParaNivel = (n) => 117 * n * (n - 1); // 0, 234, 702, 1404, 2340…
 
 function nivelDe(xp) {
   let n = 1;
@@ -29,7 +29,7 @@ function nivelDe(xp) {
 // placa: o que vai escrito no número de peito. valor: quanto já foi feito. meta: quanto precisa.
 const CONQUISTAS = [
   { placa: '1ª', nome: 'Primeira corrida', meta: 1, valor: (c) => c.corridas },
-  { placa: '4/4', nome: 'Semana completa', meta: 1, valor: (c) => c.semanasCompletas },
+  { placa: '2/2', nome: 'Semana completa', meta: 1, valor: (c) => c.semanasCompletas },
   { placa: '10', nome: '10 treinos seguidos', meta: 10, valor: (c) => c.recorde },
   { placa: 'ZZZ', nome: '8 descansos marcados', meta: 8, valor: (c) => c.descansos },
   { placa: '100', nome: '100 km somados', meta: 100, valor: (c) => Math.floor(c.km) },

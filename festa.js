@@ -4,7 +4,7 @@ import { h } from './tela.js';
 
 const janela = document.querySelector('#festa');
 const TITULOS = { leve: 'Corrida feita', longao: 'Longão feito', tiros: 'Tiros feitos', forte: 'Ritmo forte feito',
-  rm: 'Ritmo de maratona feito', forca: 'Força feita', livre: 'Treino feito', descanso: 'Descanso feito', maratona: 'Você é maratonista' };
+  rm: 'Ritmo de maratona feito', livre: 'Treino feito', descanso: 'Descanso feito', maratona: 'Você é maratonista' };
 
 export const placa = (texto, falta = false) => h('span', { class: `placa ${falta ? 'falta' : ''}`, 'aria-hidden': 'true' }, texto);
 
@@ -27,9 +27,9 @@ export function festejar(treino, registro, antes, depois, mudou) {
   const novidade = (selo, titulo, detalhe) => h('div', { class: 'novidade' }, placa(selo), h('div', {}, titulo, h('small', {}, detalhe)));
   const novidades = [
     mudou.subiu && novidade(String(nivel.numero), nivel.nome, 'Você subiu de nível'),
-    mudou.semanaCompleta && novidade('4/4', `Semana ${treino.semana} completa`, 'Bônus de 50 XP incluído'),
+    mudou.semanaCompleta && novidade('2/2', `Semana ${treino.semana} completa`, 'Bônus de 50 XP incluído'),
     // A primeira semana completa já aparece na linha de cima.
-    ...mudou.novas.filter((q) => !(mudou.semanaCompleta && q.placa === '4/4')).map((q) => novidade(q.placa, q.nome, 'Nova conquista')),
+    ...mudou.novas.filter((q) => !(mudou.semanaCompleta && q.placa === '2/2')).map((q) => novidade(q.placa, q.nome, 'Nova conquista')),
   ].filter(Boolean);
 
   const tela = h('canvas', { 'aria-hidden': 'true' });

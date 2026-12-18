@@ -13,7 +13,7 @@ import { h } from './tela.js';
 const RECENTES = 5;        // vão junto as 5 últimas anotações escritas e as 5 últimas corridas com tempo
 const MAX_MENSAGENS = 11;  // ímpar, para o histórico enviado sempre começar por uma pergunta
 
-const INSTRUCOES = `Você tira dúvidas dentro de um app pessoal de treino. Quem pergunta está seguindo um plano de ${TOTAL_SEMANAS} semanas para correr uma maratona em ${dataCompleta(PROVA)}. A rotina é: força leve na segunda e na quarta, corrida com qualidade na terça, longão leve na sexta, descanso na quinta, no sábado e no domingo.
+const INSTRUCOES = `Você tira dúvidas dentro de um app pessoal de treino. Quem pergunta está seguindo um plano de ${TOTAL_SEMANAS} semanas para correr uma maratona em ${dataCompleta(PROVA)}. A rotina é: corrida com qualidade na terça, longão leve na sexta e descanso nos outros dias.
 
 Como responder:
 - Sempre em português do Brasil, em até 4 frases curtas, direto ao ponto.
